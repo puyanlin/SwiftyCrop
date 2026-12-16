@@ -215,7 +215,10 @@ struct CropView: View {
             .frame(width: viewModel.maskSize.width, height: viewModel.maskSize.height)
         )
     }
-    .frame(maxWidth: .infinity, maxHeight: .infinity)
+    // minWidth/minHeight 0: the area takes the space it is given, not the size of the image inside it.
+    // Without them the area could never get smaller than the image laid out for the previous size,
+    // so after rotating or folding it pushed the instructions and the buttons off the screen.
+    .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
     .contentShape(Rectangle())
     .clipped()
     .onGeometryChange(for: CGSize.self) { proxy in
