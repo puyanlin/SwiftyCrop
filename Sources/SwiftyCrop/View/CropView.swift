@@ -6,6 +6,10 @@ struct CropView: View {
   @StateObject private var viewModel: CropViewModel
 
   @State private var isCropping: Bool = false
+  // Reset when a gesture ends *or is cancelled* (onEnded is not called on cancellation),
+  // so the next gesture never starts from a stale scale or offset.
+  @GestureState private var isDragging = false
+  @GestureState private var isMagnifying = false
 
   private let image: UIImage
   private let maskShape: MaskShape
@@ -139,6 +143,9 @@ struct CropView: View {
   // MARK: - Gestures
   private var magnificationGesture: some Gesture {
     MagnificationGesture()
+      .updating($isMagnifying) { _, state, _ in
+        state = true
+      }
       .onChanged { value in
         let sensitivity: CGFloat = 0.1 * configuration.zoomSensitivity
         let scaledValue = (value.magnitude - 1) * sensitivity + 1
@@ -156,6 +163,9 @@ struct CropView: View {
 
   private var dragGesture: some Gesture {
     DragGesture()
+      .updating($isDragging) { _, state, _ in
+        state = true
+      }
       .onChanged { value in
         viewModel.offset = viewModel.clampedOffset(
           CGSize(
@@ -216,6 +226,15 @@ struct CropView: View {
     .simultaneousGesture(magnificationGesture)
     .simultaneousGesture(dragGesture)
     .simultaneousGesture(configuration.rotateImage ? rotationGesture : nil)
+    .onChange(of: isDragging) { dragging in
+      if !dragging { viewModel.lastOffset = viewModel.offset }
+    }
+    .onChange(of: isMagnifying) { magnifying in
+      if !magnifying {
+        viewModel.lastScale = viewModel.scale
+        viewModel.lastOffset = viewModel.offset
+      }
+    }
   }
 
   // MARK: - Helpers
